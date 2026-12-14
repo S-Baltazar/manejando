@@ -185,7 +185,7 @@ export function YpfStation3D({ position }: { position: [number, number, number] 
       </group>
 
       {/* Tótem de precios YPF al costado del acceso */}
-      <Totem3D position={[11.2, 0, position[2] + 15.5]} width={2.4} height={4.9} url="/textures/props/ypf_totem.png" />
+      <Totem3D position={[position[0] - 7.6, 0, position[2] + 15.5]} width={2.4} height={4.9} url="/textures/props/ypf_totem.png" />
     </group>
   );
 }
@@ -199,7 +199,7 @@ export function McDonalds3D({ position }: { position: [number, number, number] }
   return (
     <group>
       {/* Camino de acceso asfaltado izquierdo */}
-      <mesh position={[-11.2, 0.012, position[2]]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[position[0] + 7.6, 0.012, position[2]]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[13.5, 30]} />
         <meshStandardMaterial color="#2a2c31" roughness={0.86} />
       </mesh>
@@ -227,7 +227,7 @@ export function McDonalds3D({ position }: { position: [number, number, number] }
         </mesh>
       </group>
 
-      <Totem3D position={[-11.2, 0, position[2] + 14.0]} width={2.5} height={6.4} url="/textures/props/mcdonalds_totem.png" />
+      <Totem3D position={[position[0] + 7.6, 0, position[2] + 14.0]} width={2.5} height={6.4} url="/textures/props/mcdonalds_totem.png" />
     </group>
   );
 }

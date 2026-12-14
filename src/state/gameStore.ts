@@ -138,13 +138,13 @@ export interface UrbanLandmark {
 export const baBuildingRegistry: BuildingColliderBox[] = [];
 
 export const BA_YPF_STATIONS: UrbanLandmark[] = [
-  { x: 24, z: -120, label: 'YPF 9 de Julio Norte' },
-  { x: -26, z: 135, label: 'YPF 9 de Julio Sur' },
+  { x: -45, z: -180, label: 'YPF 9 de Julio Norte' },
+  { x: -60, z: 150, label: 'YPF 9 de Julio Sur' },
 ];
 
 export const BA_MCDONALDS_STORES: UrbanLandmark[] = [
-  { x: -24, z: -48, label: "McDonald's Obelisco" },
-  { x: 26, z: 85, label: "McDonald's Microcentro" },
+  { x: -60, z: -60, label: "McDonald's Obelisco" },
+  { x: -60, z: 60, label: "McDonald's Microcentro" },
 ];
 
 export const touchControls = {

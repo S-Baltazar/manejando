@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Maximize2, Minimize2 } from 'lucide-react';
+import { Crosshair, Maximize2, Minimize2, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   BA_MCDONALDS_STORES,
   BA_YPF_STATIONS,
@@ -11,18 +11,26 @@ import {
 const COMPACT_SIZE = 152;
 const EXPANDED_SIZE = 480;
 const COMPACT_RADIUS = 175;
-const EXPANDED_RADIUS = 950;
+const DEFAULT_EXPANDED_RADIUS = 850;
 
 /**
  * Minimapa interactivo en vivo en Canvas 2D:
  * - Clic o tecla [M] para expandir/contraer el mapa de Buenos Aires.
- * - Muestra edificios OSM, Obelisco, estaciones YPF y McDonald's.
+ * - Cuando está expandido se puede arrastrar (pan), hacer zoom y centrar en el auto.
  */
 export default function Minimap() {
   const [expanded, setExpanded] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const expandedRef = useRef(expanded);
   expandedRef.current = expanded;
+
+  const panRef = useRef({ x: 0, z: 0 });
+  const radiusRef = useRef(DEFAULT_EXPANDED_RADIUS);
+  const dragRef = useRef<{ active: boolean; lastX: number; lastY: number }>({
+    active: false,
+    lastX: 0,
+    lastY: 0,
+  });
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -37,7 +45,13 @@ export default function Minimap() {
       }
       if (e.code === 'KeyM') {
         e.preventDefault();
-        setExpanded((prev) => !prev);
+        setExpanded((prev) => {
+          if (!prev) {
+            panRef.current = { x: 0, z: 0 };
+            radiusRef.current = DEFAULT_EXPANDED_RADIUS;
+          }
+          return !prev;
+        });
       } else if (e.key === 'Escape' && expandedRef.current) {
         setExpanded(false);
       }
@@ -57,7 +71,7 @@ export default function Minimap() {
         if (ctx) {
           const isExp = expandedRef.current;
           const mapSize = isExp ? EXPANDED_SIZE : COMPACT_SIZE;
-          const viewRadius = isExp ? EXPANDED_RADIUS : COMPACT_RADIUS;
+          const viewRadius = isExp ? radiusRef.current : COMPACT_RADIUS;
 
           if (canvas.width !== mapSize || canvas.height !== mapSize) {
             canvas.width = mapSize;
@@ -66,6 +80,8 @@ export default function Minimap() {
 
           const px = vehicleMotion.position.x;
           const pz = vehicleMotion.position.z;
+          const camX = isExp ? px + panRef.current.x : px;
+          const camZ = isExp ? pz + panRef.current.z : pz;
 
           fwd.set(0, 0, -1).applyQuaternion(vehicleMotion.quaternion);
           const headingAngle = Math.atan2(fwd.x, -fwd.z);
@@ -79,8 +95,8 @@ export default function Minimap() {
           const cy = mapSize * 0.5;
 
           const toMap = (wx: number, wz: number): [number, number] => [
-            cx + (wx - px) * scale,
-            cy + (wz - pz) * scale,
+            cx + (wx - camX) * scale,
+            cy + (wz - camZ) * scale,
           ];
 
           // Grilla sutil
@@ -88,12 +104,12 @@ export default function Minimap() {
           ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
           ctx.lineWidth = 1;
           for (let g = -viewRadius; g <= viewRadius; g += gridStep) {
-            const [gx] = toMap(Math.floor(px / gridStep) * gridStep + g, pz);
+            const [gx] = toMap(Math.floor(camX / gridStep) * gridStep + g, camZ);
             ctx.beginPath();
             ctx.moveTo(gx, 0);
             ctx.lineTo(gx, mapSize);
             ctx.stroke();
-            const [, gz] = toMap(px, Math.floor(pz / gridStep) * gridStep + g);
+            const [, gz] = toMap(camX, Math.floor(camZ / gridStep) * gridStep + g);
             ctx.beginPath();
             ctx.moveTo(0, gz);
             ctx.lineTo(mapSize, gz);
@@ -104,7 +120,7 @@ export default function Minimap() {
           ctx.fillStyle = 'rgba(148, 163, 184, 0.38)';
           for (let i = 0; i < baBuildingRegistry.length; i++) {
             const b = baBuildingRegistry[i];
-            if (Math.abs(b.x - px) > viewRadius + 80 || Math.abs(b.z - pz) > viewRadius + 80) {
+            if (Math.abs(b.x - camX) > viewRadius + 100 || Math.abs(b.z - camZ) > viewRadius + 100) {
               continue;
             }
             const [mx, my] = toMap(b.x - b.halfW, b.z - b.halfD);
@@ -118,7 +134,7 @@ export default function Minimap() {
 
           // Obelisco / Plaza de la República (0, -45)
           const [ox, oy] = toMap(0, -45);
-          if (ox >= -12 && ox <= mapSize + 12 && oy >= -12 && oy <= mapSize + 12) {
+          if (ox >= -16 && ox <= mapSize + 16 && oy >= -16 && oy <= mapSize + 16) {
             ctx.fillStyle = '#fbbf24';
             ctx.beginPath();
             ctx.arc(ox, oy, isExp ? 6 : 4, 0, Math.PI * 2);
@@ -132,7 +148,7 @@ export default function Minimap() {
           // Estaciones YPF
           for (const ypf of BA_YPF_STATIONS) {
             const [yx, yy] = toMap(ypf.x, ypf.z);
-            if (yx < -10 || yx > mapSize + 10 || yy < -10 || yy > mapSize + 10) continue;
+            if (yx < -14 || yx > mapSize + 14 || yy < -14 || yy > mapSize + 14) continue;
             ctx.fillStyle = '#38bdf8';
             ctx.fillRect(yx - (isExp ? 5 : 3), yy - (isExp ? 5 : 3), isExp ? 10 : 6, isExp ? 10 : 6);
             if (isExp) {
@@ -144,7 +160,7 @@ export default function Minimap() {
           // Locales McDonald's
           for (const mc of BA_MCDONALDS_STORES) {
             const [mx, my] = toMap(mc.x, mc.z);
-            if (mx < -10 || mx > mapSize + 10 || my < -10 || my > mapSize + 10) continue;
+            if (mx < -14 || mx > mapSize + 14 || my < -14 || my > mapSize + 14) continue;
             ctx.fillStyle = '#ef4444';
             ctx.beginPath();
             ctx.arc(mx, my, isExp ? 5 : 3.2, 0, Math.PI * 2);
@@ -156,9 +172,10 @@ export default function Minimap() {
             }
           }
 
-          // Flecha del vehículo del jugador
+          // Flecha del vehículo del jugador (en posición real respecto a camX/camZ)
+          const [vx, vy] = toMap(px, pz);
           ctx.save();
-          ctx.translate(cx, cy);
+          ctx.translate(vx, vy);
           ctx.rotate(headingAngle);
           ctx.fillStyle = '#f59e0b';
           ctx.beginPath();
@@ -180,6 +197,33 @@ export default function Minimap() {
   }, []);
 
   if (expanded) {
+    const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      dragRef.current = { active: true, lastX: e.clientX, lastY: e.clientY };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    };
+
+    const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (!dragRef.current.active) return;
+      const dx = e.clientX - dragRef.current.lastX;
+      const dy = e.clientY - dragRef.current.lastY;
+      dragRef.current.lastX = e.clientX;
+      dragRef.current.lastY = e.clientY;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const worldPerPx = (radiusRef.current * 2) / Math.max(rect.width, 1);
+      panRef.current.x -= dx * worldPerPx;
+      panRef.current.z -= dy * worldPerPx;
+    };
+
+    const handlePointerUp = () => {
+      dragRef.current.active = false;
+    };
+
+    const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+      e.preventDefault();
+      const factor = e.deltaY > 0 ? 1.15 : 0.87;
+      radiusRef.current = Math.min(1800, Math.max(220, radiusRef.current * factor));
+    };
+
     return (
       <div
         className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
@@ -189,14 +233,42 @@ export default function Minimap() {
           className="flex flex-col border border-slate-700 bg-slate-950/95 p-3 shadow-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="mb-2 flex items-center justify-between gap-4 px-1 text-[10px] uppercase tracking-[0.2em] text-slate-300">
-            <span className="font-semibold text-amber-400">Mapa Buenos Aires · OSM</span>
-            <div className="flex items-center gap-3">
-              <span className="hidden sm:inline text-slate-400">
-                <span className="text-amber-400">●</span> Obelisco ·{' '}
-                <span className="text-sky-400">■</span> YPF ·{' '}
-                <span className="text-rose-400">●</span> McDonald's
-              </span>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-3 px-1 text-[10px] uppercase tracking-[0.18em] text-slate-300">
+            <span className="font-semibold text-amber-400">
+              Mapa Buenos Aires · Arrastrar para mover
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  radiusRef.current = Math.max(220, radiusRef.current * 0.8);
+                }}
+                title="Acercar"
+                className="cursor-pointer rounded border border-slate-700 p-1 text-slate-200 hover:bg-slate-800"
+              >
+                <ZoomIn className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  radiusRef.current = Math.min(1800, radiusRef.current * 1.25);
+                }}
+                title="Alejar"
+                className="cursor-pointer rounded border border-slate-700 p-1 text-slate-200 hover:bg-slate-800"
+              >
+                <ZoomOut className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  panRef.current = { x: 0, z: 0 };
+                }}
+                title="Centrar en el auto"
+                className="flex cursor-pointer items-center gap-1 rounded border border-slate-700 px-2 py-0.5 text-[10px] text-slate-200 hover:bg-slate-800"
+              >
+                <Crosshair className="h-3 w-3 text-amber-400" />
+                <span>Centrar</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setExpanded(false)}
@@ -211,8 +283,21 @@ export default function Minimap() {
             ref={canvasRef}
             width={EXPANDED_SIZE}
             height={EXPANDED_SIZE}
-            className="block max-h-[75dvh] max-w-[88vw] aspect-square border border-slate-800"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onWheel={handleWheel}
+            className="block max-h-[75dvh] max-w-[88vw] aspect-square cursor-grab active:cursor-grabbing border border-slate-800 touch-none"
           />
+          <div className="mt-2 flex items-center justify-between px-1 text-[10px] text-slate-400">
+            <span>
+              <span className="text-amber-400">●</span> Obelisco ·{' '}
+              <span className="text-sky-400">■</span> YPF ·{' '}
+              <span className="text-rose-400">●</span> McDonald&apos;s
+            </span>
+            <span>Rueda del mouse: zoom · Esc / M: cerrar</span>
+          </div>
         </div>
       </div>
     );
@@ -221,7 +306,11 @@ export default function Minimap() {
   return (
     <button
       type="button"
-      onClick={() => setExpanded(true)}
+      onClick={() => {
+        panRef.current = { x: 0, z: 0 };
+        radiusRef.current = DEFAULT_EXPANDED_RADIUS;
+        setExpanded(true);
+      }}
       title="Expandir mapa [M]"
       className="pointer-events-auto block cursor-pointer border border-slate-700/80 bg-slate-950/80 p-1.5 text-left shadow-xl backdrop-blur-md transition hover:border-amber-400/60"
     >
