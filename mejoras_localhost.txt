@@ -1,0 +1,59 @@
+================================================================================
+ANÁLISIS Y PLAN DE MEJORAS — RUTA 2 / A LA COSTA (http://localhost:5173/)
+Actualizado tras integrar YPF con surtidores y acceso, McDonald's y tope 170 km/h
+================================================================================
+
+1. RENDIMIENTO Y OPTIMIZACIÓN WEBGL / BUNDLE
+--------------------------------------------------------------------------------
+- Reducir el peso de `public/models/` (actualmente ~26 MB):
+  * `traffic_truck.glb` pesa ~11.34 MB y `traffic_car_2.glb` ~5.35 MB. Aplicar
+    compresión Draco (`gltf-transform draco`) y redimensionar texturas a 512px
+    para bajarlos a < 1.5 MB cada uno.
+  * Eliminar modelos sin uso en `public/models/` (`road_chunk.glb` y los PNG de
+    estructuras removidas en `public/textures/props/`) para aligerar el deploy.
+- Eliminar `@react-three/rapier` si no se usan colisiones dinámicas reales o
+  implementar colisiones reales; hoy ocupa > 1.5 MB de WASM en el bundle
+  (`dist/assets/index-*.js` ~3.58 MB).
+- Code splitting en `vite.config.js` (`manualChunks` para `three`, `rapier`,
+  `react`) para mejorar tiempos de carga inicial.
+- Instanciar los vehículos de tráfico (`Traffic.tsx`) y evitar remontar chunks
+  completos cada 100 m (usar un ring buffer de posiciones en `ArgentineRoad.tsx`).
+
+2. JUGABILIDAD Y FÍSICAS DE CONDUCCIÓN
+--------------------------------------------------------------------------------
+- Colisiones físicas reales contra el tráfico IA, guardarraíles e islas de
+  surtidores de la YPF (rebote, pérdida de velocidad, chispas y sonido de choque).
+- Carga de combustible interactiva al estacionar junto a los surtidores de YPF
+  (indicador de tanque en el HUD + recarga automática al frenar en la dársena).
+- Curvas suaves y lomas/pendientes en la ruta (estilo OutRun / Ruta 2 real),
+  ya que actualmente la calzada es completamente recta y plana (`y = 0`).
+- Histéresis en caja automática e indicador de zona roja / corte de RPM en el
+  tacómetro del HUD.
+- Modo carrera / contrarreloj hacia Mar del Plata con checkpoints en Chascomús,
+  Dolores y Maipú y pantalla de llegada al km 100 / 404.
+
+3. VISUALES, SHADERS E ILUMINACIÓN
+--------------------------------------------------------------------------------
+- Actualizar dinámicamente el `<Environment>` cuando el usuario cambia entre
+  Mediodía, Atardecer y Noche (hoy `frames={1}` congela el mapa de reflejos).
+- Shader de curvatura de horizonte (world bending estilo A la Costa / OutRun)
+  para dar mayor sensación de profundidad.
+- Tramo costero final en Mar del Plata con océano animado y rambla.
+- Rotación real de ruedas en los vehículos de tráfico (`Traffic.tsx`) acorde a su
+  velocidad.
+
+4. AUDIO, UX Y HUD
+--------------------------------------------------------------------------------
+- Radio FM Rutera con música synthwave/rock nacional procedural o pistas toggleables
+  + efectos de sonido al pasar cambios (`Q`/`E`), encender luces (`L`), cargar
+  nafta en YPF y frenar fuerte.
+- Menú de inicio / pausa (`Esc`), toasts de llegada a localidades/YPF y controles
+  táctiles en pantalla para dispositivos móviles.
+- `ErrorBoundary` alrededor de `<Canvas>` para manejar fallos de WebGL o carga
+  de modelos sin pantalla en blanco.
+
+5. BACKEND Y PERSISTENCIA (server/index.js - localhost:3001)
+--------------------------------------------------------------------------------
+- Conectar el frontend con `http://localhost:3001` para guardar mejores tiempos
+  de viaje, kilómetros totales acumulados en el odómetro y preferencias del usuario.
+================================================================================

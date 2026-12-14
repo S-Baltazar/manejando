@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+.DS_Store
+*.log
+referencias/*.zip
+scripts/city_street.blend
+scripts/tree_raw.glb
+scripts/blosm_data/osm/geofabrik/
