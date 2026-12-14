@@ -146,7 +146,7 @@ export default function Minimap() {
   return (
     <div className="pointer-events-none border border-slate-700/80 bg-slate-950/80 p-1.5 shadow-xl backdrop-blur-md">
       <div className="mb-1 flex items-center justify-between px-1 text-[9px] uppercase tracking-[0.2em] text-slate-400">
-        <span>{gameMode === 'libre' ? 'Bs. As. OSM' : 'Ruta 2'}</span>
+        <span>Bs. As. OSM</span>
         <span className="font-mono text-amber-400">N</span>
       </div>
       <canvas ref={canvasRef} width={MAP_SIZE} height={MAP_SIZE} className="block" />

@@ -205,7 +205,7 @@ export default function TaunusCar() {
       engineAudio.resume();
       const code = e.code;
 
-      if (code === 'KeyW' || code === 'ArrowUp') keysRef.current.forward = true;
+      if (code === 'KeyW') keysRef.current.forward = true;
       if (code === 'KeyS' || code === 'ArrowDown') keysRef.current.backward = true;
       if (code === 'KeyA' || code === 'ArrowLeft') keysRef.current.left = true;
       if (code === 'KeyD' || code === 'ArrowRight') keysRef.current.right = true;
@@ -251,7 +251,7 @@ export default function TaunusCar() {
 
     const onKeyUp = (e: KeyboardEvent) => {
       const code = e.code;
-      if (code === 'KeyW' || code === 'ArrowUp') keysRef.current.forward = false;
+      if (code === 'KeyW') keysRef.current.forward = false;
       if (code === 'KeyS' || code === 'ArrowDown') keysRef.current.backward = false;
       if (code === 'KeyA' || code === 'ArrowLeft') keysRef.current.left = false;
       if (code === 'KeyD' || code === 'ArrowRight') keysRef.current.right = false;

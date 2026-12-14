@@ -5,7 +5,7 @@ export type TimeOfDay = 'mediodia' | 'atardecer' | 'noche';
 export type CameraMode = 'chase' | 'interior' | 'hood' | 'freecam';
 export type Gear = 'R' | 'N' | '1' | '2' | '3' | '4';
 export type TransmissionMode = 'auto' | 'manual';
-export type GameMode = 'ruta2' | 'libre';
+export type GameMode = 'libre';
 
 export const GOAL_KM = 100; // Meta en Mar del Plata (100 km escalados = 10.000 m)
 
@@ -192,7 +192,7 @@ const initialState: GameState = {
   rpm: 850,
   gear: '1',
   transmissionMode: 'auto',
-  gameMode: 'ruta2',
+  gameMode: 'libre',
   kmTraveled: 0,
   fuel: 100,
   refueling: false,

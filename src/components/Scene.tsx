@@ -4,8 +4,6 @@ import { Environment, Lightformer, Sky, Stars } from '@react-three/drei';
 import { Physics } from '@react-three/rapier';
 import * as THREE from 'three';
 import TaunusCar from './TaunusCar';
-import ArgentineRoad from './ArgentineRoad';
-import Traffic from './Traffic';
 import BuenosAiresFreeRoam from './BuenosAiresFreeRoam';
 import { TIME_PRESETS, useGameStore, vehicleMotion } from '../state/gameStore';
 
@@ -138,7 +136,6 @@ class CanvasErrorBoundary extends Component<
 
 export default function Scene() {
   const timeOfDay = useGameStore((s) => s.timeOfDay);
-  const gameMode = useGameStore((s) => s.gameMode);
   const preset = TIME_PRESETS[timeOfDay];
 
   return (
@@ -159,14 +156,7 @@ export default function Scene() {
           <LightingAndAtmosphere />
 
           <Physics gravity={[0, -9.81, 0]}>
-            {gameMode === 'ruta2' ? (
-              <>
-                <ArgentineRoad />
-                <Traffic />
-              </>
-            ) : (
-              <BuenosAiresFreeRoam />
-            )}
+            <BuenosAiresFreeRoam />
             <TaunusCar />
           </Physics>
         </Suspense>

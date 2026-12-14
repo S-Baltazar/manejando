@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Camera,
   Fuel,
@@ -8,6 +8,7 @@ import {
   Play,
   Radio,
   RotateCcw,
+  Smartphone,
   Sun,
   Volume2,
   VolumeX,
@@ -24,6 +25,8 @@ import {
 } from '../state/gameStore';
 import { engineAudio } from '../audio/EngineSound';
 import Minimap from './Minimap';
+import PlayableMenu from './PlayableMenu';
+import PhoneUber from './PhoneUber';
 
 const CAMERA_LABELS = {
   chase: 'Exterior',
@@ -82,6 +85,26 @@ export default function HUD() {
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState(false);
+  const [isTouch, setIsTouch] = useState(false);
+  const [isPortrait, setIsPortrait] = useState(false);
+  const [rotateDismissed, setRotateDismissed] = useState(false);
+
+  useEffect(() => {
+    const checkViewport = () => {
+      const coarse =
+        window.matchMedia('(pointer: coarse)').matches ||
+        navigator.maxTouchPoints > 0;
+      setIsTouch(coarse);
+      setIsPortrait(window.innerHeight > window.innerWidth);
+    };
+    checkViewport();
+    window.addEventListener('resize', checkViewport);
+    window.addEventListener('orientationchange', checkViewport);
+    return () => {
+      window.removeEventListener('resize', checkViewport);
+      window.removeEventListener('orientationchange', checkViewport);
+    };
+  }, []);
 
   const tripProgress = Math.min(100, (kmTraveled / GOAL_KM) * 100);
   const nextTown =
@@ -103,20 +126,12 @@ export default function HUD() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="border-l-2 border-red-600 bg-slate-950/65 px-4 py-2 backdrop-blur-md">
           <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-slate-400">
-            <span>
-              {gameMode === 'libre'
-                ? 'Buenos Aires · Modo Libre'
-                : `Ruta 2 · Próximo: ${nextTown.name}`}
-            </span>
+            <span>Buenos Aires · CABA</span>
             <span className="text-slate-600">·</span>
             <span className="font-mono text-slate-300">{formatTime(tripTimeSec)}</span>
           </div>
           <div className="mt-0.5 flex items-baseline gap-3 font-mono text-sm text-slate-100">
-            <span>
-              {gameMode === 'libre'
-                ? 'Av. 9 de Julio · Obelisco'
-                : `${kmTraveled.toFixed(1)} / ${GOAL_KM} km`}
-            </span>
+            <span>Av. 9 de Julio · Obelisco</span>
             {totalOdometerKm > 0 && (
               <span className="text-[11px] text-slate-400">
                 Odómetro: {totalOdometerKm.toFixed(1)} km
@@ -138,60 +153,9 @@ export default function HUD() {
           </div>
         </div>
 
-        {/* Progreso de ruta */}
-        <div className="hidden md:flex flex-col items-center pt-1">
-          <div className="border border-slate-800/80 bg-slate-950/65 px-5 py-2.5 backdrop-blur-md">
-            <div className="relative flex w-60 items-center justify-between">
-              <div className="absolute left-0 right-0 top-1/2 h-[2px] -translate-y-1/2 bg-slate-800" />
-              <div
-                className="absolute left-0 top-1/2 h-[2px] -translate-y-1/2 bg-amber-400"
-                style={{ width: `${tripProgress}%` }}
-              />
-              {ROUTE_TOWNS.map((t) => (
-                <div
-                  key={t.name}
-                  className={`relative z-10 h-2 w-2 rotate-45 border ${
-                    kmTraveled >= t.km
-                      ? 'border-amber-300 bg-amber-400'
-                      : 'border-slate-600 bg-slate-900'
-                  }`}
-                  title={t.name}
-                />
-              ))}
-            </div>
-            <div className="mt-1.5 flex justify-between text-[9px] uppercase tracking-widest text-slate-400">
-              <span>Bs. As.</span>
-              <span>Mar del Plata</span>
-            </div>
-          </div>
-        </div>
-
         {/* Controles superiores */}
         <div className="pointer-events-auto flex flex-col items-end gap-2">
           <div className="flex items-center gap-2">
-            <div className="flex items-center border border-slate-800/80 bg-slate-950/65 backdrop-blur-md">
-              <button
-                onClick={() => gameStore.setGameMode('ruta2')}
-                className={`cursor-pointer px-3 py-1.5 text-xs transition-colors ${
-                  gameMode === 'ruta2'
-                    ? 'bg-amber-400 font-semibold text-slate-950'
-                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-                }`}
-              >
-                Ruta 2
-              </button>
-              <button
-                onClick={() => gameStore.setGameMode('libre')}
-                className={`cursor-pointer px-3 py-1.5 text-xs transition-colors ${
-                  gameMode === 'libre'
-                    ? 'bg-amber-400 font-semibold text-slate-950'
-                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-                }`}
-              >
-                Bs. As. Libre
-              </button>
-            </div>
-
             <div className="flex items-center border border-slate-800/80 bg-slate-950/65 backdrop-blur-md">
             <span className="flex items-center gap-1.5 border-r border-slate-800 px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] text-slate-400">
               <Sun className="h-3.5 w-3.5 text-amber-400" />
@@ -508,77 +472,58 @@ export default function HUD() {
         </div>
       )}
 
-      {/* Menú de Inicio / Pausa / Llegada */}
-      {(!started || paused || arrived) && (
-        <div className="pointer-events-auto mx-auto w-full max-w-md border border-slate-700/80 bg-slate-950/90 p-6 text-center backdrop-blur-md">
-          <p className="text-[10px] uppercase tracking-[0.25em] text-amber-400">
-            Ruta 2 · Buenos Aires → Mar del Plata
-          </p>
-          <h2 className="mt-1 text-2xl font-light tracking-tight text-white">
-            {arrived ? '¡Llegaste a Mar del Plata!' : paused ? 'Simulador en Pausa' : 'Listo para salir a la ruta'}
-          </h2>
-          {arrived && (
-            <p className="mt-1 font-mono text-sm text-emerald-400">
-              Tiempo total: {formatTime(tripTimeSec)}
-            </p>
-          )}
-          {!arrived && (
-            <p className="mt-1.5 text-xs text-slate-400">
-              Cargá combustible en las estaciones YPF al costado derecho del camino.
-            </p>
-          )}
-
-          {highscores.length > 0 && (
-            <div className="mt-4 border-t border-slate-800 pt-3 text-left">
-              <div className="text-[10px] uppercase tracking-[0.2em] text-slate-400">
-                Mejores Tiempos
-              </div>
-              <div className="mt-1.5 space-y-1 font-mono text-xs">
-                {highscores.slice(0, 3).map((h, i) => (
-                  <div key={i} className="flex justify-between text-slate-300">
-                    <span>
-                      {i + 1}. {h.driver}
-                    </span>
-                    <span className="text-amber-400">{formatTime(h.timeSec)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="mt-5 flex justify-center gap-3">
-            {!arrived && (
-              <button
-                onClick={() => {
-                  engineAudio.resume();
-                  if (!started) gameStore.startGame();
-                  else gameStore.togglePause();
-                }}
-                className="cursor-pointer bg-amber-400 px-5 py-2 text-xs font-semibold uppercase tracking-wider text-slate-950 hover:bg-amber-300"
-              >
-                {started ? 'Continuar' : 'Arrancar'}
-              </button>
-            )}
-            {(started || arrived) && (
-              <button
-                onClick={() => {
-                  engineAudio.resume();
-                  gameStore.triggerReset();
-                }}
-                className="cursor-pointer border border-slate-600 px-4 py-2 text-xs uppercase tracking-wider text-slate-200 hover:bg-slate-800"
-              >
-                Reiniciar [R]
-              </button>
-            )}
-          </div>
+      {isTouch && isPortrait && !rotateDismissed && (
+        <div className="pointer-events-auto mx-auto flex items-center gap-2.5 rounded-xl border border-amber-400/40 bg-slate-950/90 px-4 py-2 text-xs text-amber-200 shadow-lg backdrop-blur-md">
+          <Smartphone className="h-4 w-4 shrink-0 rotate-90 text-amber-400" />
+          <span>Girá el celular a modo horizontal para manejar mejor</span>
+          <button
+            type="button"
+            onClick={() => setRotateDismissed(true)}
+            className="ml-1 rounded p-0.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            aria-label="Cerrar aviso"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
 
-      {/* Barra inferior: Minimapa, Controles, Táctil móvil y Velocímetro */}
-      <footer className="flex items-end justify-between gap-4">
-        <div className="flex flex-col items-start gap-2.5">
-          <Minimap />
-          <div className="hidden md:block border-l border-slate-800 bg-slate-950/55 px-3.5 py-2 text-[11px] text-slate-400 backdrop-blur-sm">
+      {/* Menú Jugable de Inicio / Pausa */}
+      <PlayableMenu />
+
+      {/* Celular desplegable con app Uber [↑] */}
+      <PhoneUber />
+
+      {/* Barra inferior: Minimapa, Controles, Táctil móvil horizontal y Velocímetro */}
+      <footer className="flex items-end justify-between gap-2 sm:gap-4 [@media(max-height:500px)]:pb-0.5">
+        <div className="flex flex-col items-start gap-2">
+          <div className="[@media(max-height:500px)]:hidden">
+            <Minimap />
+          </div>
+          {isTouch && (
+            <div className="pointer-events-auto flex items-center gap-2 touch-none">
+              <button
+                type="button"
+                onPointerDown={() => (touchControls.left = true)}
+                onPointerUp={() => (touchControls.left = false)}
+                onPointerCancel={() => (touchControls.left = false)}
+                onPointerLeave={() => (touchControls.left = false)}
+                className="flex h-14 w-14 items-center justify-center rounded-xl border border-slate-700/90 bg-slate-950/80 text-xl text-white shadow-lg backdrop-blur-md active:scale-95 active:bg-slate-800"
+              >
+                ◀
+              </button>
+              <button
+                type="button"
+                onPointerDown={() => (touchControls.right = true)}
+                onPointerUp={() => (touchControls.right = false)}
+                onPointerCancel={() => (touchControls.right = false)}
+                onPointerLeave={() => (touchControls.right = false)}
+                className="flex h-14 w-14 items-center justify-center rounded-xl border border-slate-700/90 bg-slate-950/80 text-xl text-white shadow-lg backdrop-blur-md active:scale-95 active:bg-slate-800"
+              >
+                ▶
+              </button>
+            </div>
+          )}
+          <div className="hidden lg:block border-l border-slate-800 bg-slate-950/55 px-3.5 py-2 text-[11px] text-slate-400 backdrop-blur-sm">
             {cameraMode === 'freecam' ? (
               <>
                 <strong className="text-amber-300">Arrastrar Mouse</strong> Mirar
@@ -607,44 +552,46 @@ export default function HUD() {
           </div>
         </div>
 
-        {/* Controles táctiles para móvil/tablet */}
-        <div className="pointer-events-auto flex md:hidden items-center gap-2">
-          <button
-            onPointerDown={() => (touchControls.left = true)}
-            onPointerUp={() => (touchControls.left = false)}
-            onPointerLeave={() => (touchControls.left = false)}
-            className="h-12 w-12 border border-slate-700 bg-slate-950/75 text-lg text-white active:bg-slate-800"
-          >
-            ◀
-          </button>
-          <button
-            onPointerDown={() => (touchControls.right = true)}
-            onPointerUp={() => (touchControls.right = false)}
-            onPointerLeave={() => (touchControls.right = false)}
-            className="h-12 w-12 border border-slate-700 bg-slate-950/75 text-lg text-white active:bg-slate-800"
-          >
-            ▶
-          </button>
-          <button
-            onPointerDown={() => (touchControls.backward = true)}
-            onPointerUp={() => (touchControls.backward = false)}
-            onPointerLeave={() => (touchControls.backward = false)}
-            className="h-12 px-3 border border-slate-700 bg-slate-950/75 text-xs uppercase text-rose-300 active:bg-slate-800"
-          >
-            Freno
-          </button>
-          <button
-            onPointerDown={() => (touchControls.forward = true)}
-            onPointerUp={() => (touchControls.forward = false)}
-            onPointerLeave={() => (touchControls.forward = false)}
-            className="h-12 px-3 border border-amber-500/60 bg-slate-950/75 text-xs uppercase text-amber-300 active:bg-slate-800"
-          >
-            Acel
-          </button>
-        </div>
+        {/* Pedales táctiles para móvil horizontal (lado derecho) */}
+        {isTouch && (
+          <div className="pointer-events-auto ml-auto flex items-center gap-2 touch-none pr-12 sm:pr-0">
+            <button
+              type="button"
+              onPointerDown={() => (touchControls.backward = true)}
+              onPointerUp={() => (touchControls.backward = false)}
+              onPointerCancel={() => (touchControls.backward = false)}
+              onPointerLeave={() => (touchControls.backward = false)}
+              className="flex h-14 px-3.5 items-center justify-center rounded-xl border border-rose-500/50 bg-slate-950/80 text-xs font-semibold uppercase tracking-wider text-rose-300 shadow-lg backdrop-blur-md active:scale-95 active:bg-slate-800"
+            >
+              Freno
+            </button>
+            <button
+              type="button"
+              onPointerDown={() => (touchControls.handbrake = true)}
+              onPointerUp={() => (touchControls.handbrake = false)}
+              onPointerCancel={() => (touchControls.handbrake = false)}
+              onPointerLeave={() => (touchControls.handbrake = false)}
+              className="flex h-14 px-3 items-center justify-center rounded-xl border border-slate-600/80 bg-slate-950/80 text-[11px] font-semibold uppercase tracking-wider text-slate-200 shadow-lg backdrop-blur-md active:scale-95 active:bg-slate-800"
+            >
+              P
+            </button>
+            <button
+              type="button"
+              onPointerDown={() => (touchControls.forward = true)}
+              onPointerUp={() => (touchControls.forward = false)}
+              onPointerCancel={() => (touchControls.forward = false)}
+              onPointerLeave={() => (touchControls.forward = false)}
+              className="flex h-16 px-4 items-center justify-center rounded-xl border border-amber-400/70 bg-amber-500/20 text-xs font-bold uppercase tracking-wider text-amber-300 shadow-lg backdrop-blur-md active:scale-95 active:bg-amber-500/35"
+            >
+              Acel
+            </button>
+          </div>
+        )}
 
         {/* Velocímetro y marcha */}
-        <div className="pointer-events-auto ml-auto flex items-end gap-5 border border-slate-800/80 bg-slate-950/70 px-5 py-3 backdrop-blur-md">
+        <div
+          className={`pointer-events-auto ${isTouch ? '' : 'ml-auto'} flex items-end gap-4 sm:gap-5 border border-slate-800/80 bg-slate-950/70 px-3.5 py-2 sm:px-5 sm:py-3 backdrop-blur-md [@media(max-height:500px)]:scale-90 [@media(max-height:500px)]:origin-bottom-right`}
+        >
           <div className="relative flex h-20 w-28 items-end justify-center">
             <svg viewBox="0 0 160 100" className="absolute inset-0 h-full w-full">
               <path
