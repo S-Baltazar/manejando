@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { CuboidCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import {
+  BA_YPF_STATIONS,
   baBuildingRegistry,
   type Gear,
   GOAL_KM,
@@ -487,8 +488,8 @@ export default function TaunusCar() {
     const lateralX = sim.pos.x - updatedRoadCenterX;
 
     if (isLibre) {
-      sim.pos.x = THREE.MathUtils.clamp(sim.pos.x, -560, 560);
-      sim.pos.z = THREE.MathUtils.clamp(sim.pos.z, -560, 560);
+      sim.pos.x = THREE.MathUtils.clamp(sim.pos.x, -1450, 1450);
+      sim.pos.z = THREE.MathUtils.clamp(sim.pos.z, -1450, 1450);
     } else if (!storeState.noCollisions) {
       if (lateralX < minX) {
         sim.pos.x = updatedRoadCenterX + minX;
@@ -499,29 +500,57 @@ export default function TaunusCar() {
       }
     }
 
-    // Colisiones reales AABB con tránsito IA o edificios de Buenos Aires (desactivables en Modo Editor)
+    // Colisiones exactas por raycast horizontal contra mallas OSM (broad-phase AABB -> narrow-phase Raycaster)
     sim.collisionCooldown = Math.max(0, sim.collisionCooldown - dt);
     if (!storeState.noCollisions) {
       const carHalfW = 0.9;
       const carHalfL = 2.15;
       if (isLibre) {
+        const overlappingMeshes: THREE.Object3D[] = [];
         for (let i = 0; i < baBuildingRegistry.length; i++) {
           const b = baBuildingRegistry[i];
-          const dx = sim.pos.x - b.x;
-          const dz = sim.pos.z - b.z;
-          const overlapX = carHalfW + b.halfW - Math.abs(dx);
-          const overlapZ = carHalfL + b.halfD - Math.abs(dz);
-          if (overlapX > 0 && overlapZ > 0) {
-            if (overlapX < overlapZ) {
-              sim.pos.x += Math.sign(dx || 1) * overlapX;
-            } else {
-              sim.pos.z += Math.sign(dz || 1) * overlapZ;
+          if (
+            Math.abs(sim.pos.x - b.x) <= b.halfW + carHalfL + 0.5 &&
+            Math.abs(sim.pos.z - b.z) <= b.halfD + carHalfL + 0.5
+          ) {
+            if (b.mesh) overlappingMeshes.push(b.mesh);
+          }
+        }
+
+        if (overlappingMeshes.length > 0) {
+          const rayOrigin = new THREE.Vector3(sim.pos.x, 1.25, sim.pos.z);
+          const raycaster = new THREE.Raycaster(rayOrigin, new THREE.Vector3(), 0, 2.35);
+          const dirs: Array<{ dir: THREE.Vector3; radius: number }> = [
+            { dir: forwardVec.clone().normalize(), radius: 2.15 },
+            { dir: forwardVec.clone().negate().normalize(), radius: 2.15 },
+            { dir: rightVec.clone().normalize(), radius: 0.95 },
+            { dir: rightVec.clone().negate().normalize(), radius: 0.95 },
+            { dir: forwardVec.clone().add(rightVec).normalize(), radius: 1.75 },
+            { dir: forwardVec.clone().sub(rightVec).normalize(), radius: 1.75 },
+            { dir: forwardVec.clone().negate().add(rightVec).normalize(), radius: 1.75 },
+            { dir: forwardVec.clone().negate().sub(rightVec).normalize(), radius: 1.75 },
+          ];
+
+          let hitAny = false;
+          for (let d = 0; d < dirs.length; d++) {
+            const { dir, radius } = dirs[d];
+            raycaster.ray.direction.copy(dir);
+            raycaster.far = radius;
+            const hits = raycaster.intersectObjects(overlappingMeshes, false);
+            if (hits.length > 0 && hits[0].distance < radius) {
+              const push = radius - hits[0].distance;
+              sim.pos.x -= dir.x * push;
+              sim.pos.z -= dir.z * push;
+              hitAny = true;
             }
+          }
+
+          if (hitAny) {
             if (sim.collisionCooldown <= 0 && speedKmh > 12) {
               engineAudio.playCollision(Math.min(1.5, speedKmh / 65));
               sim.collisionCooldown = 0.55;
             }
-            sim.forwardSpeed *= -0.22;
+            sim.forwardSpeed *= -0.2;
           }
         }
       } else {
@@ -554,7 +583,12 @@ export default function TaunusCar() {
     } else if (keys.forward && sim.fuel > 0) {
       sim.fuel = Math.max(0, sim.fuel - dt * (0.18 + (sim.rpm / 6200) * 0.45));
     }
-    const atYpfPumps = inYpfZone && lateralX > 9.5 && speedKmh < 14;
+    const nearBaYpf =
+      isLibre &&
+      BA_YPF_STATIONS.some(
+        (y) => Math.hypot(sim.pos.x - y.x, sim.pos.z - y.z) < 14.5
+      );
+    const atYpfPumps = (nearBaYpf || (inYpfZone && lateralX > 9.5)) && speedKmh < 14;
     if (atYpfPumps && sim.fuel < 99.5) {
       sim.fuel = Math.min(100, sim.fuel + dt * 28);
       if (!sim.refuelChimeDone) {
@@ -795,6 +829,10 @@ export default function TaunusCar() {
     // 3 Cámaras dinámicas con amortiguación lerp
     const pCam = camera as THREE.PerspectiveCamera;
     if (cameraMode === 'chase') {
+      if (pCam.near !== 0.3) {
+        pCam.near = 0.3;
+        pCam.updateProjectionMatrix();
+      }
       const distBack = 5.6 + (speedKmh / 180) * 1.3;
       tempCamPos.set(0, 2.05, distBack).applyQuaternion(tempQuat).add(sim.pos);
       tempCamLook.set(0, 0.95, -9).applyQuaternion(tempQuat).add(sim.pos);
@@ -810,16 +848,21 @@ export default function TaunusCar() {
         pCam.updateProjectionMatrix();
       }
     } else if (cameraMode === 'interior') {
-      // Primera persona centrada para ver el habitáculo completo del Lamborghini Revuelto
-      tempCamPos.set(0.0, 0.95, 0.14).applyQuaternion(tempQuat).add(sim.pos);
-      tempCamLook.set(0.0, 0.78, -14).applyQuaternion(tempQuat).add(sim.pos);
+      // Primera persona más baja al nivel del conductor y sin atravesar el piso
+      tempCamPos.set(0.0, 0.84, 0.16).applyQuaternion(tempQuat).add(sim.pos);
+      tempCamLook.set(0.0, 0.80, -18).applyQuaternion(tempQuat).add(sim.pos);
       camera.position.copy(tempCamPos);
       camera.lookAt(tempCamLook);
-      if (Math.abs(pCam.fov - 82) > 0.15) {
-        pCam.fov = THREE.MathUtils.lerp(pCam.fov, 82, dt * 6);
+      if (pCam.near !== 0.12 || Math.abs(pCam.fov - 80) > 0.15) {
+        pCam.near = 0.12;
+        pCam.fov = THREE.MathUtils.lerp(pCam.fov, 80, dt * 6);
         pCam.updateProjectionMatrix();
       }
     } else if (cameraMode === 'hood') {
+      if (pCam.near !== 0.3) {
+        pCam.near = 0.3;
+        pCam.updateProjectionMatrix();
+      }
       // Cámara cinemática centrada sobre el capó del Lamborghini Revuelto
       tempCamPos.set(0, 0.92, -0.95).applyQuaternion(tempQuat).add(sim.pos);
       tempCamLook.set(0, 0.68, -18).applyQuaternion(tempQuat).add(sim.pos);
@@ -870,6 +913,11 @@ export default function TaunusCar() {
             wheelRLRef={wheelRLRef}
             wheelRRRef={wheelRRRef}
           />
+          {/* Piso sólido del habitáculo para ocultar la calle desde el interior */}
+          <mesh position={[0, 0.28, 0.05]} receiveShadow>
+            <boxGeometry args={[1.44, 0.05, 2.3]} />
+            <meshStandardMaterial color="#111318" roughness={0.92} metalness={0.05} />
+          </mesh>
         </group>
 
         {/* 4 Ruedas independientes esculpidas (solo cuando no se usa el GLB externo que ya incluye ruedas) */}

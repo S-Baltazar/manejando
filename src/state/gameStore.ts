@@ -126,9 +126,26 @@ export interface BuildingColliderBox {
   z: number;
   halfW: number;
   halfD: number;
+  mesh?: import('three').Mesh;
+}
+
+export interface UrbanLandmark {
+  x: number;
+  z: number;
+  label: string;
 }
 
 export const baBuildingRegistry: BuildingColliderBox[] = [];
+
+export const BA_YPF_STATIONS: UrbanLandmark[] = [
+  { x: 24, z: -120, label: 'YPF 9 de Julio Norte' },
+  { x: -26, z: 135, label: 'YPF 9 de Julio Sur' },
+];
+
+export const BA_MCDONALDS_STORES: UrbanLandmark[] = [
+  { x: -24, z: -48, label: "McDonald's Obelisco" },
+  { x: 26, z: 85, label: "McDonald's Microcentro" },
+];
 
 export const touchControls = {
   forward: false,

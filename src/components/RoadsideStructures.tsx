@@ -112,7 +112,7 @@ function Totem3D({
  * Estación YPF completa con tienda Full, marquesina, tótem, islas de surtidores 3D
  * y camino asfaltado de entrada/salida desde la ruta principal.
  */
-function YpfStation3D({ position }: { position: [number, number, number] }) {
+export function YpfStation3D({ position }: { position: [number, number, number] }) {
   const canopyTex = useSRGBTexture('/textures/props/ypf_canopy.png');
   const pumpsTex = useSRGBTexture('/textures/props/ypf_pumps_island.png');
 
@@ -193,7 +193,7 @@ function YpfStation3D({ position }: { position: [number, number, number] }) {
 /**
  * Local McDonald's 24 Horas con estructura 3D, tótem y acceso asfaltado desde la ruta.
  */
-function McDonalds3D({ position }: { position: [number, number, number] }) {
+export function McDonalds3D({ position }: { position: [number, number, number] }) {
   const signTex = useSRGBTexture('/textures/props/mcdonalds_sign.png');
 
   return (

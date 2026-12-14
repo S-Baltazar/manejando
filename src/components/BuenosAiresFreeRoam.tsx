@@ -1,8 +1,15 @@
 import React, { Suspense, useEffect, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { baBuildingRegistry, type BuildingColliderBox, useGameStore } from '../state/gameStore';
+import {
+  BA_MCDONALDS_STORES,
+  BA_YPF_STATIONS,
+  baBuildingRegistry,
+  type BuildingColliderBox,
+  useGameStore,
+} from '../state/gameStore';
 import { getUrbanAsphaltPBR } from '../utils/textures';
+import { McDonalds3D, YpfStation3D } from './RoadsideStructures';
 
 const BA_OSM_URL = '/models/buenos_aires_osm.glb';
 const DRACO_URL = 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/';
@@ -119,13 +126,14 @@ function BuenosAiresOSMModel() {
           }
           mesh.position.y += 0.015;
           mesh.castShadow = false;
-        } else if (size.y > 3.5 && size.x < 180 && size.z < 180) {
-          // Registrar solo edificios/monumentos para colisiones AABB
+        } else if (size.y > 3.5 && size.x < 320 && size.z < 320) {
+          // Registrar edificios/monumentos con referencia a su malla para colisión exacta por raycast
           boxes.push({
             x: center.x,
             z: center.z,
             halfW: size.x * 0.5,
             halfD: size.z * 0.5,
+            mesh,
           });
         }
       }
@@ -163,6 +171,12 @@ export default function BuenosAiresFreeRoam() {
 
       <Suspense fallback={null}>
         <BuenosAiresOSMModel />
+        {BA_YPF_STATIONS.map((ypf) => (
+          <YpfStation3D key={ypf.label} position={[ypf.x, 0, ypf.z]} />
+        ))}
+        {BA_MCDONALDS_STORES.map((mc) => (
+          <McDonalds3D key={mc.label} position={[mc.x, 0, mc.z]} />
+        ))}
       </Suspense>
 
       {isNight && (
