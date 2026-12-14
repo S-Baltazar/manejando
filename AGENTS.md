@@ -49,10 +49,10 @@ React 19 + TypeScript, Vite 6, Three.js, React Three Fiber, drei, Rapier (físic
 | `public/textures/` | Texturas de fachadas, props y arena |
 | `scripts/`, `referencias/` | Scripts de generación de assets y imágenes de referencia |
 
-### Modos de juego
+### Modo de juego
 
-- `ruta2`: viaje por la autovía hasta Mar del Plata, con tráfico y estructuras.
-- `libre`: recorrido libre por Buenos Aires (mapa OSM, modelo con compresión Draco).
+- `libre` (por defecto): recorrido libre por Buenos Aires (mapa OSM `public/models/buenos_aires_osm.glb`, compresión Draco). El modo `ruta2` se quitó del juego en el remoto; `ArgentineRoad.tsx` y `Traffic.tsx` pueden ser código residual.
+- Hay menú jugable (`PlayableMenu.tsx`), teléfono Uber (`PhoneUber.tsx`, tecla ↑), mapa expandible (tecla M) y modo landscape en móvil.
 
 ### Convenciones y notas
 
