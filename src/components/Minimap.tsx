@@ -5,6 +5,7 @@ import {
   BA_MCDONALDS_STORES,
   BA_YPF_STATIONS,
   baBuildingRegistry,
+  baRoadRegistry,
   vehicleMotion,
 } from '../state/gameStore';
 
@@ -116,20 +117,42 @@ export default function Minimap() {
             ctx.stroke();
           }
 
+          // Calles y avenidas OSM de Buenos Aires
+          ctx.lineCap = 'round';
+          for (let i = 0; i < baRoadRegistry.length; i++) {
+            const r = baRoadRegistry[i];
+            if (
+              Math.max(r.x1, r.x2) < camX - viewRadius - 60 ||
+              Math.min(r.x1, r.x2) > camX + viewRadius + 60 ||
+              Math.max(r.z1, r.z2) < camZ - viewRadius - 60 ||
+              Math.min(r.z1, r.z2) > camZ + viewRadius + 60
+            ) {
+              continue;
+            }
+            const [rx1, ry1] = toMap(r.x1, r.z1);
+            const [rx2, ry2] = toMap(r.x2, r.z2);
+            ctx.strokeStyle = r.isAvenue ? '#475569' : '#334155';
+            ctx.lineWidth = Math.max(1.5, (r.isAvenue ? 9 : 5) * scale);
+            ctx.beginPath();
+            ctx.moveTo(rx1, ry1);
+            ctx.lineTo(rx2, ry2);
+            ctx.stroke();
+          }
+
           // Edificios OSM de Buenos Aires
-          ctx.fillStyle = 'rgba(148, 163, 184, 0.38)';
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.48)';
+          ctx.strokeStyle = 'rgba(203, 213, 225, 0.22)';
+          ctx.lineWidth = 0.75;
           for (let i = 0; i < baBuildingRegistry.length; i++) {
             const b = baBuildingRegistry[i];
             if (Math.abs(b.x - camX) > viewRadius + 100 || Math.abs(b.z - camZ) > viewRadius + 100) {
               continue;
             }
             const [mx, my] = toMap(b.x - b.halfW, b.z - b.halfD);
-            ctx.fillRect(
-              mx,
-              my,
-              Math.max(1.5, b.halfW * 2 * scale),
-              Math.max(1.5, b.halfD * 2 * scale)
-            );
+            const w = Math.max(2, b.halfW * 2 * scale);
+            const h = Math.max(2, b.halfD * 2 * scale);
+            ctx.fillRect(mx, my, w, h);
+            if (!isExp || scale > 0.3) ctx.strokeRect(mx, my, w, h);
           }
 
           // Obelisco / Plaza de la República (0, -45)

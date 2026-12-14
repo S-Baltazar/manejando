@@ -135,7 +135,16 @@ export interface UrbanLandmark {
   label: string;
 }
 
+export interface RoadSegment {
+  x1: number;
+  z1: number;
+  x2: number;
+  z2: number;
+  isAvenue: boolean;
+}
+
 export const baBuildingRegistry: BuildingColliderBox[] = [];
+export const baRoadRegistry: RoadSegment[] = [];
 
 export const BA_YPF_STATIONS: UrbanLandmark[] = [
   { x: -45, z: -180, label: 'YPF 9 de Julio Norte' },

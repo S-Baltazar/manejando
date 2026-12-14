@@ -5,7 +5,9 @@ import {
   BA_MCDONALDS_STORES,
   BA_YPF_STATIONS,
   baBuildingRegistry,
+  baRoadRegistry,
   type BuildingColliderBox,
+  type RoadSegment,
   useGameStore,
 } from '../state/gameStore';
 import { getUrbanAsphaltPBR } from '../utils/textures';
@@ -68,12 +70,14 @@ function BuenosAiresOSMModel() {
     []
   );
 
-  const { cloned, colliders } = useMemo(() => {
+  const { cloned, colliders, roads } = useMemo(() => {
     const copy = scene.clone(true);
     const boxes: BuildingColliderBox[] = [];
+    const roadSegs: RoadSegment[] = [];
     const box = new THREE.Box3();
     const size = new THREE.Vector3();
     const center = new THREE.Vector3();
+    const tmpV = new THREE.Vector3();
 
     const mapStreetMaterial = (mat: THREE.Material): THREE.Material => {
       const mName = mat.name.toLowerCase();
@@ -115,6 +119,28 @@ function BuenosAiresOSMModel() {
             n.includes('street'));
 
         if (isRoad) {
+          // Extraer segmentos aproximados de la calle para el minimapa antes de clonar
+          const posAttr = mesh.geometry.attributes.position;
+          if (posAttr && posAttr.count >= 2) {
+            const isAvenue = n.includes('trunk') || n.includes('primary') || n.includes('avenida');
+            const step = Math.max(4, Math.floor(posAttr.count / 10));
+            let prevX = 0;
+            let prevZ = 0;
+            let hasPrev = false;
+            for (let i = 0; i < posAttr.count; i += step) {
+              tmpV.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrixWorld);
+              if (hasPrev) {
+                const dist = Math.hypot(tmpV.x - prevX, tmpV.z - prevZ);
+                if (dist > 2 && dist < 120) {
+                  roadSegs.push({ x1: prevX, z1: prevZ, x2: tmpV.x, z2: tmpV.z, isAvenue });
+                }
+              }
+              prevX = tmpV.x;
+              prevZ = tmpV.z;
+              hasPrev = true;
+            }
+          }
+
           mesh.geometry = mesh.geometry.clone();
           applyWorldPlanarUVs(mesh.geometry, mesh.matrixWorld, 0.14);
           if (Array.isArray(mesh.material)) {
@@ -139,16 +165,19 @@ function BuenosAiresOSMModel() {
       }
     });
 
-    return { cloned: copy, colliders: boxes };
+    return { cloned: copy, colliders: boxes, roads: roadSegs };
   }, [scene, roadMaterial, sidewalkMaterial, borderMaterial]);
 
   useEffect(() => {
     baBuildingRegistry.length = 0;
     baBuildingRegistry.push(...colliders);
+    baRoadRegistry.length = 0;
+    baRoadRegistry.push(...roads);
     return () => {
       baBuildingRegistry.length = 0;
+      baRoadRegistry.length = 0;
     };
-  }, [colliders]);
+  }, [colliders, roads]);
 
   return <primitive object={cloned} />;
 }
