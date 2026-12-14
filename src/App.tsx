@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import Scene from './components/Scene';
 import HUD from './components/HUD';
+import LoadingScreen from './components/LoadingScreen';
 import { gameStore } from './state/gameStore';
 
 export default function App() {
@@ -21,6 +22,7 @@ export default function App() {
     <main className="relative h-screen w-screen overflow-hidden bg-slate-950">
       <Scene />
       <HUD />
+      <LoadingScreen />
     </main>
   );
 }

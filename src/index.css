@@ -17,3 +17,26 @@ body,
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* Pantalla de carga */
+.loading-lines {
+  background: repeating-linear-gradient(90deg, #cbd5e1 0 28px, transparent 28px 64px);
+  animation: loading-road 0.55s linear infinite;
+}
+.loading-car {
+  animation: loading-bounce 0.35s ease-in-out infinite;
+}
+.loading-wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: loading-spin 0.4s linear infinite;
+}
+@keyframes loading-road {
+  to { transform: translate(-64px, -50%); }
+}
+@keyframes loading-bounce {
+  50% { transform: translateY(-1.5px); }
+}
+@keyframes loading-spin {
+  to { transform: rotate(360deg); }
+}
